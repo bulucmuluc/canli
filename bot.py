@@ -3,9 +3,7 @@ import subprocess
 from pyrogram import Client, filters
 from pyrogram.session import StringSession
 from pytgcalls import PyTgCalls
-from pytgcalls.types.input_stream import InputStream
-from pytgcalls.types.input_stream import InputVideoStream
-from pytgcalls.types.input_stream import InputAudioStream
+from pytgcalls.types.input_stream import AudioVideoPiped
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -17,59 +15,65 @@ CHANNEL_ID = int(os.getenv("TARGET_CHANNEL"))
 OWNER_ID = int(os.getenv("OWNER_ID"))
 
 app = Client(
-    StringSession(SESSION),
+    name="userbot",
+    session_string=SESSION,
     api_id=API_ID,
     api_hash=API_HASH
 )
 
 calls = PyTgCalls(app)
 
-def is_stream_url(text):
+
+def is_valid_url(text: str) -> bool:
     if not text:
         return False
-    return "m3u8" in text or "youtube.com" in text or "youtu.be" in text
+    return any(x in text for x in ["m3u8", "youtube.com", "youtu.be"])
 
-def resolve_stream(url):
+
+def get_stream_url(url: str) -> str:
     if "m3u8" in url:
         return url
     return subprocess.check_output(
         ["yt-dlp", "-g", url]
     ).decode().strip()
 
+
 @app.on_message(filters.private & filters.user(OWNER_ID))
-def owner_handler(_, message):
+async def owner_message(_, message):
     url = message.text
 
-    if not is_stream_url(url):
-        message.reply("❌ Geçersiz link")
+    if not is_valid_url(url):
+        await message.reply("❌ Geçersiz link")
         return
 
-    message.reply("📡 Canlı yayına aktarılıyor...")
+    await message.reply("📡 Canlı yayına bağlanıyorum...")
 
-    stream_url = resolve_stream(url)
+    stream = get_stream_url(url)
 
-    calls.join_group_call(
+    await calls.join_group_call(
         CHANNEL_ID,
-        InputStream(
-            InputVideoStream(stream_url),
-            InputAudioStream(stream_url)
-        )
+        AudioVideoPiped(stream)
     )
 
+
 @app.on_message(filters.private & filters.user(OWNER_ID) & filters.command("stop"))
-def stop_stream(_, message):
-    calls.leave_group_call(CHANNEL_ID)
-    message.reply("⛔ Yayın durduruldu")
+async def stop_stream(_, message):
+    await calls.leave_group_call(CHANNEL_ID)
+    await message.reply("⛔ Yayın durduruldu")
+
 
 @app.on_message(filters.private & filters.user(OWNER_ID) & filters.command("status"))
-def status(_, message):
+async def status(_, message):
     if calls.active_calls:
-        message.reply("🔴 Yayın aktif")
+        await message.reply("🔴 Yayın aktif")
     else:
-        message.reply("⚫ Yayın yok")
+        await message.reply("⚫ Aktif yayın yok")
 
-print("✅ Userbot başlatılıyor...")
-app.start()
-calls.start()
-print("🚀 Canlı yayın userbot hazır (Pyrogram V1)")
-app.idle()
+
+async def main():
+    await app.start()
+    await calls.start()
+    print("🚀 Userbot hazır (V2 + pytgcalls v3)")
+    await app.idle()
+
+app.run(main())
