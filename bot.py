@@ -1,7 +1,6 @@
 import os
 import subprocess
 from pyrogram import Client, filters
-from pyrogram.session import StringSession
 from pytgcalls import PyTgCalls
 from pytgcalls.types.input_stream import InputStream
 from pytgcalls.types.input_stream import InputVideoStream
@@ -17,7 +16,7 @@ CHANNEL_ID = int(os.getenv("TARGET_CHANNEL"))
 OWNER_ID = int(os.getenv("OWNER_ID"))
 
 app = Client(
-    name="live_userbot",
+    "live_userbot",
     api_id=API_ID,
     api_hash=API_HASH,
     session_string=SESSION
@@ -63,17 +62,6 @@ async def owner_dm(_, message):
 async def stop_stream(_, message):
     await calls.leave_group_call(CHANNEL_ID)
     await message.reply("⛔ Yayın durduruldu")
-
-@app.on_message(filters.private & filters.user(OWNER_ID) & filters.command("status"))
-async def status(_, message):
-    if calls.active_calls:
-        await message.reply("🔴 Yayın aktif")
-    else:
-        await message.reply("⚫ Yayın yok")
-
-@app.on_message(filters.command("start"))
-async def start(_, message):
-    await message.reply("✅ Userbot hazır")
 
 app.start()
 calls.start()
