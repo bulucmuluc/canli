@@ -1,7 +1,6 @@
 import os
 import subprocess
 from pyrogram import Client, filters
-from pyrogram.session import StringSession
 from pytgcalls import PyTgCalls
 from pytgcalls.types.input_stream import AudioVideoPiped
 from dotenv import load_dotenv
@@ -24,13 +23,11 @@ app = Client(
 calls = PyTgCalls(app)
 
 
-def is_valid_url(text: str) -> bool:
-    if not text:
-        return False
-    return any(x in text for x in ["m3u8", "youtube.com", "youtu.be"])
+def is_valid_url(text):
+    return text and any(x in text for x in ["m3u8", "youtube.com", "youtu.be"])
 
 
-def get_stream_url(url: str) -> str:
+def get_stream_url(url):
     if "m3u8" in url:
         return url
     return subprocess.check_output(
@@ -39,7 +36,7 @@ def get_stream_url(url: str) -> str:
 
 
 @app.on_message(filters.private & filters.user(OWNER_ID))
-async def owner_message(_, message):
+async def owner_handler(_, message):
     url = message.text
 
     if not is_valid_url(url):
@@ -57,23 +54,23 @@ async def owner_message(_, message):
 
 
 @app.on_message(filters.private & filters.user(OWNER_ID) & filters.command("stop"))
-async def stop_stream(_, message):
+async def stop_handler(_, message):
     await calls.leave_group_call(CHANNEL_ID)
     await message.reply("⛔ Yayın durduruldu")
 
 
 @app.on_message(filters.private & filters.user(OWNER_ID) & filters.command("status"))
-async def status(_, message):
+async def status_handler(_, message):
     if calls.active_calls:
         await message.reply("🔴 Yayın aktif")
     else:
-        await message.reply("⚫ Aktif yayın yok")
+        await message.reply("⚫ Yayın yok")
 
 
 async def main():
     await app.start()
     await calls.start()
-    print("🚀 Userbot hazır (V2 + pytgcalls v3)")
+    print("🚀 Userbot hazır (Pyrogram v2 + pytgcalls v3)")
     await app.idle()
 
 app.run(main())
