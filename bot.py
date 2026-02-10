@@ -24,13 +24,14 @@ VIDEO_FILE = os.getenv("VIDEO_FILE", "stream.mp4")
 # PYROGRAM USERBOT (STRING)
 # =====================
 app = Client(
-    session_name=STRING_SESSION,
+    STRING_SESSION,
     api_id=API_ID,
     api_hash=API_HASH,
     in_memory=True
 )
 
-calls = NTgCalls(app)
+# ⚠️ BURASI ÖNEMLİ
+calls = NTgCalls()
 
 # =====================
 # STREAM HAZIRLA
@@ -59,15 +60,15 @@ async def commands(_, message):
     if text.startswith("/play"):
         args = text.split(maxsplit=1)
         if len(args) < 2:
-            return await message.reply("❌ Kullanım:\n/play <youtube | m3u8 link>")
+            return await message.reply("❌ Kullanım:\n/play <youtube | m3u8>")
 
         url = args[1]
-        await message.reply("⏬ Link hazırlanıyor...")
+        await message.reply("⏬ Hazırlanıyor...")
 
         try:
             prepare_stream(url)
         except Exception as e:
-            return await message.reply(f"❌ Download/stream hatası:\n`{e}`")
+            return await message.reply(f"❌ Hata:\n`{e}`")
 
         await message.reply("🎬 Yayına giriyorum...")
 
@@ -88,16 +89,16 @@ async def commands(_, message):
         except Exception as e:
             await message.reply(f"❌ Hata:\n`{e}`")
 
-    elif text.startswith("/ping"):
-        await message.reply("🏓 Pong")
-
 # =====================
 # MAIN
 # =====================
 async def main():
     await app.start()
-    await calls.start()
-    print("✅ USERBOT hazır | Hedef chat:", TARGET_CHAT_ID)
+
+    # 🔥 CLIENT BURADA BAĞLANIYOR
+    await calls.start(app)
+
+    print("✅ USERBOT hazır | Hedef:", TARGET_CHAT_ID)
     await asyncio.Event().wait()
 
 if __name__ == "__main__":
