@@ -1,8 +1,7 @@
 import os
-import asyncio
 import subprocess
-from telethon import TelegramClient, events
-from telethon.sessions import StringSession
+from pyrogram import Client, filters
+from pyrogram.session import StringSession
 from pytgcalls import PyTgCalls
 from pytgcalls.types.input_stream import InputStream
 from pytgcalls.types.input_stream import InputVideoStream
@@ -13,35 +12,43 @@ load_dotenv()
 
 API_ID = int(os.getenv("API_ID"))
 API_HASH = os.getenv("API_HASH")
-SESSION = os.getenv("STRING_SESSION")
+SESSION = os.getenv("PYROGRAM_STRING")
 CHANNEL_ID = int(os.getenv("TARGET_CHANNEL"))
 OWNER_ID = int(os.getenv("OWNER_ID"))
 
-client = TelegramClient(StringSession(SESSION), API_ID, API_HASH)
-calls = PyTgCalls(client)
+app = Client(
+    name="live_userbot",
+    api_id=API_ID,
+    api_hash=API_HASH,
+    session_string=SESSION
+)
 
-def is_stream_url(text: str):
-    return "m3u8" in text or "youtube.com" in text or "youtu.be" in text
+calls = PyTgCalls(app)
 
-def resolve_stream(url: str):
+def is_stream_url(text: str) -> bool:
+    return any(x in text for x in ("m3u8", "youtube.com", "youtu.be"))
+
+def resolve_stream(url: str) -> str:
     if "m3u8" in url:
         return url
-    return subprocess.check_output(["yt-dlp", "-g", url]).decode().strip()
+    return subprocess.check_output(
+        ["yt-dlp", "-g", url]
+    ).decode().strip()
 
-@client.on(events.NewMessage(from_users=OWNER_ID))
-async def owner_handler(event):
-    if not event.text:
+@app.on_message(filters.private & filters.user(OWNER_ID))
+async def owner_dm(_, message):
+    if not message.text:
         return
 
-    text = event.text.strip()
+    url = message.text.strip()
 
-    if not is_stream_url(text):
-        await event.reply("❌ Geçersiz link")
+    if not is_stream_url(url):
+        await message.reply("❌ Geçersiz link")
         return
 
-    await event.reply("📡 Canlı yayına aktarılıyor...")
+    await message.reply("📡 Canlı yayına aktarılıyor...")
 
-    stream_url = resolve_stream(text)
+    stream_url = resolve_stream(url)
 
     await calls.join_group_call(
         CHANNEL_ID,
@@ -52,10 +59,23 @@ async def owner_handler(event):
         stream_type="video"
     )
 
-async def main():
-    await client.start()
-    await calls.start()
-    print("✅ Userbot hazır. Owner DM bekleniyor...")
-    await asyncio.Future()
+@app.on_message(filters.private & filters.user(OWNER_ID) & filters.command("stop"))
+async def stop_stream(_, message):
+    await calls.leave_group_call(CHANNEL_ID)
+    await message.reply("⛔ Yayın durduruldu")
 
-asyncio.run(main())
+@app.on_message(filters.private & filters.user(OWNER_ID) & filters.command("status"))
+async def status(_, message):
+    if calls.active_calls:
+        await message.reply("🔴 Yayın aktif")
+    else:
+        await message.reply("⚫ Yayın yok")
+
+@app.on_message(filters.command("start"))
+async def start(_, message):
+    await message.reply("✅ Userbot hazır")
+
+app.start()
+calls.start()
+print("✅ Pyrogram userbot çalışıyor, owner DM bekleniyor...")
+app.idle()
